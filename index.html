@@ -155,23 +155,52 @@ function generate(players,predict,previous){
  return Math.random()<.5?best:{a:best.b,b:best.a}
 }
 if(typeof module!=='undefined')module.exports={estimate,generate}
-// No persistent tokens or local player data in the hosted edition.
+// Remember only the session on this device. Never persist the roster or password.
 function startShared(url,publicKey){
  const status=$('#sync')
  let token,refresh,expires,revision,busy=false,loading=false
  const path='/rest/v1/ultimate_team?id=eq.1&select=id,revision,roster'
  const message=s=>status.textContent=s
+ const storageKey='ultimate-session:'+url
+ let sessionId,remember=false,ended=false
+ function read(){
+   try{
+     const s=JSON.parse(localStorage.getItem(storageKey))
+     if(s?.id && s.token && s.refresh && Number.isFinite(s.expires))return s
+   }catch{}
+ }
+ function restore(s){
+   sessionId=s.id;token=s.token;refresh=s.refresh;expires=s.expires
+ }
+ function persist(){
+   if(!remember||ended)return
+   try{localStorage.setItem(storageKey,JSON.stringify({id:sessionId,token,refresh,expires}))}
+   catch{remember=false;alert('Browser storage unavailable. Sign in again when you reopen the site.')}
+ }
+ function forget(){
+   if(remember&&read()?.id===sessionId)localStorage.removeItem(storageKey)
+ }
+ function exclusive(fn){
+   return globalThis.navigator?.locks?navigator.locks.request(storageKey,fn):fn()
+ }
+ function leave(){
+   ended=true
+   modal.close()
+   main.innerHTML=''
+   $('nav').innerHTML=''
+   location.reload()
+ }
  function lock(on){
    for(const el of [main,modal,$('nav'),$('#settings')])el.inert=on
    $('#logout').disabled=on
  }
  async function api(route,body,method=body?'POST':'GET'){
    const headers={apikey:publicKey,'Content-Type':'application/json'}
-   if(token&&(route.startsWith('/rest')||route==='/auth/v1/user'))headers.Authorization='Bearer '+token
+   if(token&&!route.startsWith('/auth/v1/token'))headers.Authorization='Bearer '+token
    if(method==='PATCH')headers.Prefer='return=representation'
    const response=await fetch(url+route,{method,headers,body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(15000)})
    if(!response.ok)throw Error(String(response.status))
-   return response.json()
+   return response.status===204?null:response.json()
  }
  async function login(type,body){
    const session=await api('/auth/v1/token?grant_type='+type,body)
@@ -180,7 +209,23 @@ function startShared(url,publicKey){
    expires=Date.now()+session.expires_in*1000
  }
  async function authorize(){
-   if(Date.now()>expires-60000)await login('refresh_token',{refresh_token:refresh})
+   if(ended)throw Error('Signed out')
+   if(Date.now()<expires-60000)return
+   await exclusive(async()=>{
+     if(remember){
+       const current=read()
+       if(current?.id!==sessionId){leave();throw Error('Signed out')}
+       restore(current)
+     }
+     if(Date.now()<expires-60000)return
+     try{
+       await login('refresh_token',{refresh_token:refresh})
+       if(!remember||read()?.id===sessionId)persist()
+     }catch(error){
+       if(['400','401','403'].includes(error.message)){forget();leave()}
+       throw error
+     }
+   })
  }
  function apply(row){
    db=readDatabase(JSON.stringify(row.roster))
@@ -190,11 +235,12 @@ function startShared(url,publicKey){
    render()
  }
  async function poll(initial=false){
-   if(loading||busy||(!initial&&(document.hidden||modal.open)))return
+   if(ended||loading||busy||(!initial&&document.hidden))return
    loading=true
    const version=revision
    try{
      await authorize()
+     if(modal.open)return
      const [row]=await api(path+(initial?'':'&revision=gt.'+version))
      if(busy||version!==revision||modal.open)return
      if(row)apply(row)
@@ -228,10 +274,21 @@ function startShared(url,publicKey){
      alert('Could not confirm the save. Check your connection and the latest shared data before retrying.')
    }finally{busy=false;lock(false)}
  }
- $('#logout').onclick=()=>location.reload()
+ $('#logout').onclick=async()=>{
+   if(ended||busy)return
+   ended=true
+   lock(true)
+   message('Signing out…')
+   await exclusive(async()=>{
+     if(remember&&read()?.id===sessionId)restore(read())
+     forget()
+     try{await api('/auth/v1/logout?scope=local',undefined,'POST')}catch{}
+   })
+   leave()
+ }
  $('#settings').hidden=true
  $('#logout').hidden=true
- main.innerHTML=card('<h1>Team sign in</h1><p>For the two team organizers.</p><form id="access"><label>Email<input type="email" required autocomplete="username"></label><label>Password<input type="password" required autocomplete="current-password"></label><button class="wide primary">Sign in</button></form>')
+ main.innerHTML=card('<h1>Team sign in</h1><p>For the two team organizers.</p><form id="access"><label>Email<input type="email" required autocomplete="username"></label><label>Password<input type="password" required autocomplete="current-password"></label><label class="pick"><input type="checkbox" id="remember" checked style="margin:0">Remember me on this device</label><p>Uncheck on a shared or public device.</p><button class="wide primary">Sign in</button></form>')
  if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!publicKey.startsWith('sb_publishable_')){
    message('Shared database setup required')
    $('#access').hidden=true
@@ -260,22 +317,49 @@ function startShared(url,publicKey){
    }
    return
  }
- $('#access').onsubmit=async e=>{
+ function ready(){
+   $('#settings').hidden=false
+   $('#logout').hidden=false
+   setInterval(()=>poll(),15000)
+   document.addEventListener('visibilitychange',()=>poll())
+   globalThis.addEventListener?.('storage',e=>{
+     if(remember&&!ended&&(!e.key||e.key===storageKey)&&read()?.id!==sessionId)leave()
+   })
+ }
+ const form=$('#access')
+ form.onsubmit=async e=>{
    e.preventDefault()
    const fields=e.target.elements
-   fields[2].disabled=true
+   const submit=fields[fields.length-1]
+   submit.disabled=true
    message('Signing in…')
    try{
      await login('password',{email:fields[0].value.trim(),password:fields[1].value})
+     remember=false
+     sessionId=crypto.randomUUID()
+     const keep=$('#remember').checked
      await poll(true)
-     $('#settings').hidden=false
-     $('#logout').hidden=false
-     setInterval(()=>poll(),15000)
-     document.addEventListener('visibilitychange',()=>poll())
+     remember=keep
+     if(keep)persist()
+     else if(read())localStorage.removeItem(storageKey)
+     ready()
    }catch{
-     fields[2].disabled=false
+     submit.disabled=false
      message('Unable to open team. Check sign-in, network and team access.')
    }
+ }
+ const previous=read()
+ if(previous&&!link.has('error')){
+   remember=true
+   restore(previous)
+   form.hidden=true
+   message('Opening your team…')
+   poll(true).then(ready).catch(error=>{
+     if(ended)return
+     if(['401','403','Access denied'].includes(error.message))forget()
+     form.hidden=false
+     message('Could not reopen your team. Check your connection or sign in again.')
+   })
  }
  return save
 }
@@ -469,7 +553,9 @@ function score(index){
  }
 }
 function settings(){
- show('Settings',`<h3>Shared team</h3><p>Both admins can edit this roster. Restore replaces shared data for both admins. Backups include private ratings.</p>
+ const archivedPlayers=sorted(db.players.filter(p=>p.archived))
+ show('Settings',`<button class="wide" data-action="signout">Sign out on this device</button><br><h3>Shared team</h3><p>Both admins can edit this roster. Restore replaces shared data for both admins. Backups include private ratings.</p>
+ ${archivedPlayers.length?button('archiveList','Archived players · '+archivedPlayers.length,'wide'):''}
  ${button('export','Download JSON backup','wide primary')}
  <label>Restore from JSON<input type="file" id="file" accept=".json,application/json"></label>
  <details><summary>How balance works</summary><p>Team average ratings predict point margin. Lineups also balance handler counts, average speed, fast players (4–5) and game IQ tiers. The generator tries to split elite handlers and favors a primary or elite handler and an exceptional organizer on each side when available. Only overall ability changes with results. Odd rosters assume equal numbers playing.</p><p>Scores move ratings gradually based on prediction error and uncertainty. Frequent teammates can move together, including when one sits out. Estimates can exceed the initial scale.</p></details>`)
@@ -515,7 +601,20 @@ document.addEventListener('click',e=>{
  switch(op){
  case 'nav':page=+id;chosen='';archived=false;render();window.scrollTo(0,0);break
  case 'close':modal.close();break
- case 'settings':settings();break
+ case 'archiveList':{
+   const list=sorted(db.players.filter(p=>p.archived)).map(p=>p.name).join('\n')
+   show('Archived players','<p>Names only. No ratings included.</p><textarea readonly id="archivedNames" rows="8" style="width:100%;font-size:16px">'+esc(list)+'</textarea>'+button('copyArchive','Copy names','primary wide'))
+   break
+ }
+ case 'copyArchive':{
+   const field=$('#archivedNames')
+   field.focus();field.select()
+   const note=modal.querySelector('p')
+   note.textContent='Press Command + C to copy the selected names.'
+   navigator.clipboard?.writeText(field.value).then(()=>note.textContent='Names copied.').catch(()=>{})
+   break
+ }
+ case 'signout': $('#logout').click();break; case 'settings':settings();break
  case 'add':edit();break
  case 'edit':edit(p);break
  case 'profile':profile(p);break
