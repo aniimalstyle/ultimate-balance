@@ -1,0 +1,558 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#102e2c">
+<title>Ultimate Balance</title>
+<style>*{box-sizing:border-box}
+:root{--ink:#102e2c;--green:#10725b;--lime:#dbfa80;--line:#dfe6df}
+body{margin:0;background:#f4f6f1;color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:var(--ink);color:white}
+header div,main,nav{max-width:790px;margin:auto}
+header div,.row,button,nav,label.pick{display:flex;align-items:center;gap:10px}
+header div{height:68px;padding:0 20px;font-weight:750;letter-spacing:-.6px;font-size:20px}
+main{padding:22px 16px calc(125px + env(safe-area-inset-bottom))}
+button,input,select{font:inherit;color:inherit;border-radius:13px;padding:12px;border:1px solid var(--line);background:white;min-height:46px}
+button{font-weight:650;cursor:pointer;justify-content:center;line-height:1.25;font-size:15px}
+button:active{transform:scale(.98)}
+button:disabled{opacity:.48;cursor:default}
+button.primary{color:white;background:var(--green);border:0}
+button.link,#settings,nav button,.plain{background:none;border:none;padding:8px;color:var(--green)}
+#settings{margin-left:auto;color:white}
+h1,h2,h3,p{margin:0 0 10px}
+h1{font-size:31px;letter-spacing:-1.1px}
+h2{font-size:21px;letter-spacing:-.6px}
+h3{font-size:17px}
+small,.muted,p{color:#586e66;font-size:14px;font-weight:400}
+.hero{position:relative;overflow:hidden;background:var(--ink);color:white;padding:22px;border-radius:22px;margin-bottom:20px}
+.hero svg{position:absolute;right:0;bottom:0;height:100%;width:60%}
+.hero>*:not(svg){position:relative}
+.hero b,.eyebrow{display:block;font-size:11px;font-weight:750;letter-spacing:1.5px;text-transform:uppercase;color:var(--green)}
+.hero b{color:var(--lime)}
+.hero h1{font-size:42px;margin:6px 0 0}
+.hero p{color:#eff6e9;margin:0}
+.row{justify-content:space-between}
+.row>*{min-width:0}
+.row h2,.row h3,.row h1{margin:0}
+.card,dialog{background:white;border:1px solid var(--line);border-radius:20px;padding:17px;margin:14px 0}
+.empty{text-align:center;padding:36px 16px}
+.empty button{margin:20px auto 0}
+.empty .badge{margin:0 auto 16px;width:56px;height:56px}
+.badge{display:grid;place-items:center;width:39px;height:39px;flex:none;background:#e4f2e8;color:#14634e;border-radius:50%;font-weight:700;font-size:14px}
+input,select,.wide{width:100%}
+label:not(.pick){display:block;font-weight:600;font-size:14px;margin:14px 0}
+label input,label select{margin-top:5px}
+.list{padding:0;overflow:hidden}
+.pick,.person{padding:12px 14px;text-align:left;width:100%;border:0;background:white;border-radius:0;cursor:pointer;justify-content:flex-start}
+.pick+.pick,.person+.person,.entry+.entry{border-top:1px solid var(--line)}
+.pick:has(:checked){background:#f0fae9}
+.pick input{margin-left:auto;width:22px;min-height:22px;accent-color:var(--green);flex:none}
+strong,.name{overflow-wrap:anywhere}
+.name{flex:1;min-width:0;font-weight:650}
+small{display:block}
+nav{position:fixed;bottom:0;left:0;right:0;background:white;box-shadow:0 -2px 20px #12342709;border-top:1px solid var(--line);padding:5px 0 calc(6px + env(safe-area-inset-bottom));gap:0}
+nav button{flex:1;flex-direction:column;font-size:12px;gap:4px;color:#64736e}
+nav .active{color:var(--green);background:#eaf5e9}
+.bar{position:sticky;bottom:calc(80px + env(safe-area-inset-bottom));padding:15px;width:100%;box-shadow:0 4px 18px #13342b21}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.team{border:1px solid var(--line);background:white;border-radius:16px;overflow:hidden;padding:12px 9px}
+.team.dark{background:var(--ink);color:white}
+.dark small{color:#c3d7cf}
+.team button{background:none;width:100%;border:0;border-top:1px solid #82998f55;border-radius:0;justify-content:flex-start;text-align:left;overflow-wrap:anywhere}
+.team .chosen{background:var(--lime);color:var(--ink);border-radius:10px}
+.metric{font-size:28px;font-weight:700;letter-spacing:-1px}
+.entry{padding:12px 0}
+dialog{width:min(94%,480px);margin:auto;max-height:90dvh;color:var(--ink)}
+dialog::backdrop{background:#09262388}
+.danger{color:#ae372b}
+#toast:not(:empty){position:fixed;bottom:105px;left:50%;transform:translateX(-50%);background:var(--ink);color:white;padding:10px 18px;border-radius:14px;width:max-content;max-width:95%}
+[hidden]{display:none!important}
+.chart{width:100%;height:86px}
+@media(min-width:800px){nav{border-radius:18px 18px 0 0}.hero{padding:30px}}
+form .grid label{min-width:0;margin:6px 0}
+form .grid select{padding:11px 5px;font-size:16px}
+form details{margin-top:12px}
+form details h3{margin-top:12px}
+
+#connection{padding:6px 16px;max-width:790px;margin:auto;font-size:14px}#logout{min-height:36px}</style>
+<header><div><svg viewBox="0 0 44 32" width="39" fill="none" stroke="#d9fa74" stroke-width="3" transform="rotate(-18)"><ellipse cx="23" cy="13" rx="18" ry="7"/><path d="M5 13v5a18 7 0 0 0 36 0v-5M15 13q6-4 16-1"/></svg>Ultimate Balance<button id="settings" aria-label="Settings and backups" data-action="settings"></button></div></header>
+<div class="row" id="connection"><span role="status" id="sync"></span><button class="link" id="logout">Sign out</button></div><main></main><nav></nav><dialog></dialog><div id="toast" role="status"></div>
+<script>
+function estimate(db){
+ const people=db.players, ids=people.map(p=>p.id), n=ids.length
+ const mu=people.map(p=>p.seed), P=mu.map((_,i)=>mu.map((_,j)=>i===j?.64:0))
+ const history=mu.map(x=>[x]), results=[]
+ function predict(a,b){
+   return 6*(average(a)-average(b))
+ }
+ function average(team){return team.reduce((s,id)=>s+mu[ids.indexOf(id)],0)/team.length}
+ for(const e of db.events){
+   if(e.type==='adjust'){
+     const i=ids.indexOf(e.id)
+     mu[i]+=e.delta
+     history[i].push(mu[i])
+     continue
+   }
+   const {a,b,l,d}=e, expected=predict(a,b)
+   results.push({...e,expected})
+   const h=ids.map(id=>a.includes(id)?6/a.length:b.includes(id)?-6/b.length:0)
+   h.forEach((x,i)=>{if(x) P[i][i]+=.0025})
+   const dot=row=>row.reduce((s,v,i)=>s+v*h[i],0)
+   const ph=P.map(dot), variance=16+dot(ph)
+   const error=Math.max(-8,Math.min(8,l-d-expected))
+   for(let i=0;i<n;i++){
+     mu[i]+=ph[i]*error/variance
+     for(let j=0;j<n;j++) P[i][j]-=ph[i]*ph[j]/variance
+     if(Math.abs(ph[i])>1e-10)history[i].push(mu[i])
+   }
+ }
+ return {predict,results,stats:Object.fromEntries(ids.map((id,i)=>[id,{rating:mu[i],sd:Math.sqrt(P[i][i]),history:history[i]}]))}
+}
+function generate(players,predict,previous){
+ const ids=players.map(p=>p.id), count=Math.floor(ids.length/2)
+ const profiles=new Map(players.map(p=>[p.id,p]))
+ function composition(team){
+   let elite=0,primary=0,capable=0,leaders=0,developing=0,speed=0,fast=0
+   for(const id of team){
+     const p=profiles.get(id)
+     elite+=p.role==='Elite'
+     primary+=p.role==='Primary' || p.role==='Elite'
+     capable+=p.role==='Capable'
+     leaders+=p.iq==='Exceptional'
+     developing+=p.iq==='Developing'
+     speed+=p.speed??3
+     fast+=p.speed>=4
+   }
+   return {elite,primary,capable,leaders,developing,speed:speed/team.length,fast}
+ }
+ let best, cost=Infinity, ties=0
+ function consider(a,b){
+   if(previous && [a,b].some(t=>t.length===previous.a.length&&t.every(id=>previous.a.includes(id)))) return
+   const left=composition(a),right=composition(b)
+   const gap=k=>Math.abs(left[k]-right[k])
+   const uncovered=k=>left[k]+right[k]>=2 && !Math.min(left[k],right[k])
+   const handlers=1.2*gap('primary')+.8*gap('elite')+.45*gap('capable')
+   const pace=gap('speed')+.3*gap('fast')
+   const iq=.65*gap('leaders')+.3*gap('developing')
+   const coverage=Number(uncovered('primary'))+Number(uncovered('leaders'))
+   const score=Math.round(4*(Math.abs(predict(a,b))+handlers+pace+iq+coverage))
+   if(score<cost){cost=score;ties=0}
+   if(score===cost&&Math.random()<1/++ties)best={a,b}
+ }
+ function split(i,a,b){
+   if(i===ids.length)return consider(a,b)
+   if(a.length<count)split(i+1,[...a,ids[i]],b)
+   if(b.length<ids.length-count)split(i+1,a,[...b,ids[i]])
+ }
+ if(ids.length<=16)split(0,[],[])
+ else for(let k=0;k<8000;k++){
+   for(let i=ids.length-1;i;i--){
+     const j=Math.floor(Math.random()*(i+1))
+     ;[ids[i],ids[j]]=[ids[j],ids[i]]
+   }
+   consider(ids.slice(0,count),ids.slice(count))
+ }
+ return Math.random()<.5?best:{a:best.b,b:best.a}
+}
+if(typeof module!=='undefined')module.exports={estimate,generate}
+// No persistent tokens or local player data in the hosted edition.
+function startShared(url,publicKey){
+ const status=$('#sync')
+ let token,refresh,expires,revision,busy=false,loading=false
+ const path='/rest/v1/ultimate_team?id=eq.1&select=id,revision,roster'
+ const message=s=>status.textContent=s
+ function lock(on){
+   for(const el of [main,modal,$('nav'),$('#settings')])el.inert=on
+   $('#logout').disabled=on
+ }
+ async function api(route,body,method=body?'POST':'GET'){
+   const headers={apikey:publicKey,'Content-Type':'application/json'}
+   if(token&&(route.startsWith('/rest')||route==='/auth/v1/user'))headers.Authorization='Bearer '+token
+   if(method==='PATCH')headers.Prefer='return=representation'
+   const response=await fetch(url+route,{method,headers,body:JSON.stringify(body),cache:'no-store',signal:AbortSignal.timeout(15000)})
+   if(!response.ok)throw Error(String(response.status))
+   return response.json()
+ }
+ async function login(type,body){
+   const session=await api('/auth/v1/token?grant_type='+type,body)
+   token=session.access_token
+   refresh=session.refresh_token
+   expires=Date.now()+session.expires_in*1000
+ }
+ async function authorize(){
+   if(Date.now()>expires-60000)await login('refresh_token',{refresh_token:refresh})
+ }
+ function apply(row){
+   db=readDatabase(JSON.stringify(row.roster))
+   saved=JSON.stringify(db)
+   revision=row.revision
+   chosen=''
+   render()
+ }
+ async function poll(initial=false){
+   if(loading||busy||(!initial&&(document.hidden||modal.open)))return
+   loading=true
+   const version=revision
+   try{
+     await authorize()
+     const [row]=await api(path+(initial?'':'&revision=gt.'+version))
+     if(busy||version!==revision||modal.open)return
+     if(row)apply(row)
+     else if(initial)throw Error('Access denied')
+     message(row&&!initial?'Updated by other admin':'Shared · Up to date')
+   }catch(error){
+     if(initial)throw error
+     message('Sync unavailable · Check connection or sign in again')
+   }finally{loading=false}
+ }
+ async function save(){
+   if(busy)return false
+   busy=true
+   lock(true)
+   message('Saving…')
+   const previous=saved
+   try{
+     if(loading)while(loading)await new Promise(resolve=>setTimeout(resolve,30))
+     await authorize()
+     const [row]=await api(path+'&revision=eq.'+revision,{roster:db,revision:revision+1},'PATCH')
+     if(!row){
+       const [latest]=await api(path)
+       apply(latest)
+       alert('Another change was saved first. Your edit was not saved. Review the updated team and try again.')
+     }else {revision=row.revision;saved=JSON.stringify(row.roster)}
+     message('Shared · Up to date')
+   }catch{
+     db=readDatabase(previous)
+     render()
+     message('Save unconfirmed · Check before retrying')
+     alert('Could not confirm the save. Check your connection and the latest shared data before retrying.')
+   }finally{busy=false;lock(false)}
+ }
+ $('#logout').onclick=()=>location.reload()
+ $('#settings').hidden=true
+ $('#logout').hidden=true
+ main.innerHTML=card('<h1>Team sign in</h1><p>For the two team organizers.</p><form id="access"><label>Email<input type="email" required autocomplete="username"></label><label>Password<input type="password" required autocomplete="current-password"></label><button class="wide primary">Sign in</button></form>')
+ if(!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(url)||!publicKey.startsWith('sb_publishable_')){
+   message('Shared database setup required')
+   $('#access').hidden=true
+   return
+ }
+ const link=new URLSearchParams(location.hash.slice(1))
+ if(link.has('access_token')||link.has('error'))history.replaceState(null,'',location.pathname)
+ if(link.has('error'))message('Link unavailable. Ask the organizer for a new password reset email.')
+ if(['invite','recovery'].includes(link.get('type'))&&link.get('access_token')){
+   token=link.get('access_token')
+   main.innerHTML=card('<h1>Set your password</h1><form id="setup"><label>New password<input type="password" required minlength="10" autocomplete="new-password"></label><label>Confirm password<input type="password" required minlength="10" autocomplete="new-password"></label><p>Use at least 10 characters.</p><button class="primary wide">Save password</button></form>')
+   $('#setup').onsubmit=async e=>{
+     e.preventDefault()
+     const fields=e.target.elements
+     if(fields[0].value!==fields[1].value)return message('Passwords must match.')
+     fields[2].disabled=true
+     try{
+       await api('/auth/v1/user',{password:fields[0].value},'PUT')
+       token=null
+       main.innerHTML=card('<h2>Password saved</h2><button id="continue" class="primary wide">Continue to sign in</button>')
+       $('#continue').onclick=()=>location.reload()
+     }catch{
+       message('Could not save. Check your connection or request a new recovery link.')
+       fields[2].disabled=false
+     }
+   }
+   return
+ }
+ $('#access').onsubmit=async e=>{
+   e.preventDefault()
+   const fields=e.target.elements
+   fields[2].disabled=true
+   message('Signing in…')
+   try{
+     await login('password',{email:fields[0].value.trim(),password:fields[1].value})
+     await poll(true)
+     $('#settings').hidden=false
+     $('#logout').hidden=false
+     setInterval(()=>poll(),15000)
+     document.addEventListener('visibilitychange',()=>poll())
+   }catch{
+     fields[2].disabled=false
+     message('Unable to open team. Check sign-in, network and team access.')
+   }
+ }
+ return save
+}
+const $=s=>document.querySelector(s), main=$('main'), modal=$('dialog')
+const key='ultimate-balance-v1', roles=['Limited','Capable','Primary','Elite']
+const abilities=Array.from({length:9},(_,i)=>1+i/2)
+const speeds=[1,2,3,4,5], intelligence=['Developing','Capable','Exceptional']
+const levels=['Beginner · Learning fundamentals and often loses possession','Developing · Makes routine plays with some limitations','Solid · Consistently makes positive plays','Advanced · Wins matchups and creates scoring chances or turnovers','Dominant · Changes games and draws extra attention']
+function readDatabase(raw){
+ const data=JSON.parse(raw)
+ for(const p of data.players){
+   if(p.speed===undefined)p.speed=3
+   if(p.iq===undefined)p.iq='Capable'
+ }
+ if(!valid(data))throw Error()
+ return data
+}
+const esc=s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('"','&quot;')
+const icons=[
+'M3 6h18v14H3zM7 3v6m10-6v6M3 11h18',
+'M15 21v-3a6 5 0 0 0-12 0v3M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M17 4q7 4 0 7m1 3q4 1 4 6',
+'M3 11a9 9 0 1 1 2 7M3 5v6h6m3-4v6l4 2',
+'M4 20v-7m8 7V4m8 16V9',
+'M3 6h4m4 0h10M3 17h10m4 0h4M7 4h4v4H7zM13 15h4v4h-4z']
+const icon=i=>`<svg width="23" height="23" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="${icons[i]}"/></svg>`
+$('#settings').innerHTML=icon(4)
+const button=(action,label,cls='',extra='')=>`<button class="${cls}" data-action="${action}" ${extra}>${label}</button>`
+const row=(a,b)=>`<div class="row">${a}${b}</div>`
+const card=(s,c='')=>`<section class="card ${c}">${s}</section>`
+const heading=s=>`<h2>${s}</h2>`
+const fresh=()=>({version:1,players:[],events:[],attending:[],teams:null})
+let db=fresh(),page=0,archived=false,chosen='',model,timer,blocked=false
+function valid(o){
+ const ids=o.players.map(p=>p.id)
+ const unique=a=>Array.isArray(a)&&new Set(a).size===a.length&&a.every(id=>ids.includes(id))
+ const teams=t=>t.a.length+t.b.length>=4&&Math.abs(t.a.length-t.b.length)<=1&&t.a.length&&t.b.length&&unique([...t.a,...t.b])&&Array.isArray(t.a)&&Array.isArray(t.b)
+ const score=x=>Number.isInteger(x)&&x>=0&&x<=99
+ return o.version===1&&unique(ids)&&o.players.every(p=>typeof p.id==='string'&&p.id!=='constructor'&&/^[a-z0-9-]+$/i.test(p.id)&&typeof p.name==='string'&&p.name.trim()&&roles.includes(p.role)&&abilities.includes(p.seed)&&speeds.includes(p.speed)&&intelligence.includes(p.iq)&&typeof p.archived==='boolean')&&unique(o.attending)&&o.attending.every(id=>!o.players.find(p=>p.id===id).archived)&&
+ (o.teams===null||teams(o.teams)&&o.teams.a.length+o.teams.b.length===o.attending.length&&[...o.teams.a,...o.teams.b].every(id=>o.attending.includes(id)))&&
+ Array.isArray(o.events)&&o.events.every(e=>Number.isFinite(new Date(e.date).getTime())&&(e.type==='adjust'?ids.includes(e.id)&&Number.isFinite(e.delta)&&Math.abs(e.delta)<=20:e.type==='game'&&teams(e)&&score(e.l)&&score(e.d)&&e.l!==e.d))
+}
+let saved
+function commit(){
+ chosen=''
+ modal.close()
+ render()
+ saveShared()
+ return true
+}
+function toast(s){clearTimeout(timer);$('#toast').textContent=s;timer=setTimeout(()=>$('#toast').textContent='',2400)}
+function show(title,content){
+ modal.innerHTML=row(heading(title),button('close','✕','link','aria-label="Close"'))+content
+ modal.showModal();modal.scrollTop=0
+}
+const player=id=>db.players.find(p=>p.id===id), name=id=>esc(player(id).name)
+const names=t=>t.map(name).join(', ')
+const active=()=>db.players.filter(p=>!p.archived)
+const sorted=ps=>ps.slice().sort((a,b)=>a.name.localeCompare(b.name))
+const badge=p=>`<span class="badge">${esc(p.name.split(/\s+/).slice(0,2).map(w=>Array.from(w)[0]).join('').toUpperCase())}</span>`
+const identity=p=>badge(p)+`<span class="name">${esc(p.name)}<small>${p.role} handler${page===1?`<br>Speed ${p.speed} · ${p.iq} IQ`:''}</small></span>`
+const search='<input type="search" placeholder="Search players" aria-label="Search players">'
+const add=()=>button('add','＋ Add player','link')
+function day(){
+ if(db.teams)return lineup()
+ const n=db.attending.length,ps=sorted(active())
+ return `<section class="hero"><svg viewBox="0 0 240 150" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">
+ <circle cx="178" cy="80" r="54" fill="#245449"/>
+ <path d="M0 150Q180 90 240 112V150" fill="#287b60"/><path d="M60 150Q163 146 240 90V150" fill="#56a778"/>
+ <path d="M87 150L240 118M171 132l10 18" stroke="#caf0bf" fill="none"/>
+ <g transform="rotate(-22 167 61)"><path d="M53 55h53M70 64h40M90 73h31" stroke="#9acbb5" stroke-width="3" stroke-linecap="round"/>
+ <path d="M113 58v8a54 14 0 0 0 108 0v-8" fill="#a7cc59"/><ellipse cx="167" cy="58" rx="54" ry="14" fill="#dcfa80"/><ellipse cx="167" cy="58" rx="37" ry="8" stroke="#a6d35b" fill="none" stroke-width="2"/></g></svg>
+ <b>Game day</b><h1>${n} <span style="font-size:21px">playing</span></h1><p>Game to 15</p></section>`+
+ row(heading('Attendance'),add())+
+ (!ps.length?card(`<div class="badge">${icon(1)}</div><h2>Who’s playing?</h2><p>Add your first player to start building teams. Your roster stays on this device.</p>${button('add','＋ Add first player','primary')}`,'empty'):
+ row(search,button('all',n===ps.length?'Clear':'Select all','link','style="flex:none"'))+
+ card(ps.map(p=>`<label class="pick" data-id="${p.id}">${identity(p)}<input type="checkbox" value="${p.id}" ${db.attending.includes(p.id)?'checked':''}></label>`).join(''),'list')+
+ (n%2?'<p>One extra substitute. Keep equal numbers on the field.</p>':'')+
+ button('generate',n<4?'Select at least 4 players':'Generate teams · '+Math.floor(n/2)+' + '+Math.ceil(n/2),'primary bar',n<4?'disabled':'')) 
+}
+function lineup(){
+ const {a,b}=db.teams,m=model.predict(a,b)
+ function team(t,title){
+   const ps=t.map(player)
+   const pace=mean(ps.map(p=>p.speed)).toFixed(1)
+   const count=r=>t.filter(id=>player(id).role===r).length
+   return `<div class="team ${title==='Dark'?'dark':''}"><h3>${title} · ${t.length}</h3><small>${count('Elite')} elite<br>${count('Primary')} primary<br>${count('Capable')} capable<br>Avg speed ${pace}<br>${ps.filter(p=>p.speed>=4).length} fast (4–5)<br>${ps.filter(p=>p.iq==='Exceptional').length} exceptional IQ<br>${ps.filter(p=>p.iq==='Developing').length} developing IQ</small><br>${t.map(id=>button('swap:'+id,name(id),id===chosen?'chosen':'')).join('')}</div>`
+ }
+ return row('<h1>Teams</h1>',button('back','Edit attendance','link'))+
+ card(`<span class="eyebrow">Predicted margin</span><div class="metric">${Math.abs(m)<.05?'Even':(m>0?'Light':'Dark')+' +'+Math.abs(m).toFixed(1)}</div><small>Skill estimate only · ${a.length===b.length?'Equal rosters':'One extra substitute'}</small>`)+
+ `<p>${chosen?'Tap a player on the other team to swap.':'Tap one player on each team to swap.'}</p><div class="grid">${team(a,'Light')+team(b,'Dark')}</div><br>`+
+ row(button('generate','New lineup','wide'),button('share','Share teams','wide'))+'<br>'+button('score','Record score','primary wide')
+}
+function roster(){
+ const ps=sorted(db.players.filter(p=>p.archived===archived))
+ return row('<h1>Players</h1>',add())+row(search,button('archiveView',archived?'Show active':'Archived','link','style="flex:none"'))+
+ card(ps.length?ps.map(p=>button('profile:'+p.id,identity(p)+`<b>${model.stats[p.id].rating.toFixed(2)} ›</b>`,'person',`data-id="${p.id}"`)).join(''):archived?'No archived players.':'Add a player to begin.',ps.length?'list':'')
+}
+const date=e=>new Date(e.date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})
+function historyPage(){
+ return '<h1>History</h1>'+(!db.events.length?card('Recorded games and adjustments will appear here.'):'')+db.events.map((e,i)=>card(
+ row(`<small>${date(e)}</small>`,button('undo:'+i,'Undo','link danger'))+
+ (e.type==='adjust'?`<strong>${name(e.id)}</strong> · Rating ${e.delta>0?'+':''}${e.delta.toFixed(2)}`:
+ `<h2>Light ${e.l} – ${e.d} Dark</h2><p><b>Light</b> · ${names(e.a)}</p><p><b>Dark</b> · ${names(e.b)}</p>`))).reverse().join('')
+}
+function chart(values){
+ if(values.length<2)return '<small>Two observations needed for a trend.</small>'
+ const min=Math.min(...values),max=Math.max(...values)
+ return `<svg class="chart" viewBox="0 0 300 86" preserveAspectRatio="none" role="img" aria-label="Lowest ${min.toFixed(2)}, highest ${max.toFixed(2)}"><polyline fill="none" stroke="#10725b" stroke-width="3" stroke-linejoin="round" points="${values.map((v,i)=>[4+i*292/(values.length-1),max===min?43:78-70*(v-min)/(max-min)].join(',')).join(' ')}"/></svg>`+row(`<small>First · ${values[0].toFixed(2)}</small>`,`<small>Latest · ${values.at(-1).toFixed(2)}</small>`)
+}
+const mean=a=>a.reduce((s,x)=>s+x,0)/a.length
+const pct=(a,b)=>b?Math.round(100*a/b)+'%':'—'
+function record(id){
+ const games=model.results.filter(e=>e.a.includes(id)||e.b.includes(id))
+ const wins=games.filter(e=>e.a.includes(id)===(e.l>e.d)).length
+ return `${games.length}/${model.results.length} games · ${pct(wins,games.length)} wins`
+}
+function analytics(){
+ const g=model.results,m=g.map(e=>Math.abs(e.l-e.d))
+ return '<h1>Stats</h1>'+ (g.length?card(`<span class="eyebrow">${g.length} games · All time</span><br><div class="grid"><div><b class="metric">${mean(m).toFixed(1)}</b><small>Avg. margin</small></div><div><b class="metric">${pct(m.filter(x=>x<=2).length,g.length)}</b><small>Within 2 points</small></div></div><br><h3>Average margin · rolling 5 games</h3>${chart(m.map((_,i)=>mean(m.slice(Math.max(0,i-4),i+1))))}<br><small>Mean absolute prediction error · ${mean(g.map(e=>Math.abs(e.l-e.d-e.expected))).toFixed(1)} points</small>`):card('Record a game to see results.'))+
+ heading('Attendance & win rate')+sorted(db.players).map(p=>button('profile:'+p.id,badge(p)+`<span class="name">${esc(p.name)}${p.archived?' (archived)':''}<small>${record(p.id)}</small></span>›`,'person')).join('')
+}
+function render(){
+ model=estimate(db)
+ main.innerHTML=(blocked?card('Storage unavailable or invalid. Check Settings before continuing.'):'')+[day,roster,historyPage,analytics][page]()
+ $('nav').innerHTML=['Game day','Players','History','Stats'].map((t,i)=>button('nav:'+i,icon(i)+t,page===i?'active':'')).join('')
+}
+function edit(p){
+ const rated=p && db.events.some(e=>e.type==='adjust'?e.id===p.id:e.a.includes(p.id)||e.b.includes(p.id))
+ const options=(list,value)=>list.map(v=>`<option ${v===value?'selected':''}>${v}</option>`).join('')
+ show(p?'Edit player':'Add player',`<form><label>Player name<input required maxlength="48" autocomplete="off" id="playername" value="${esc(p?.name||'')}"></label>
+ <div class="grid">
+ ${rated?`<label>Overall ability<small>${model.stats[p.id].rating.toFixed(2)} · Use Adjust rating</small></label>`:
+ `<label>Overall ability<select id="level">${options(abilities,p?.seed??3)}</select></label>`}
+ <label>Speed<select id="speed">${options(speeds,p?.speed??3)}</select></label>
+ <label>Handler ability<select id="role">${options(roles,p?.role||'Capable')}</select></label>
+ <label>Game IQ<select id="iq">${options(intelligence,p?.iq||'Capable')}</select></label>
+ </div>
+ <details><summary>Assessment guide</summary>
+ <h3>Overall ability</h3>${levels.map((s,i)=>`<p>${i+1} · ${s}</p>`).join('')}
+ <p>Use half points between levels.</p>
+ <h3>Speed relative to this group</h3><p>1 · Struggles to keep pace<br>2 · Often outpaced<br>3 · Keeps pace with most<br>4 · Outruns most opponents<br>5 · Few can match their speed</p>
+ <h3>Handler ability</h3><p>Limited looks for a handler. Capable reliably resets the disc. Primary initiates and directs the offense. Elite consistently breaks the mark and creates scoring chances even under tight pressure.</p>
+ <h3>Game IQ</h3><p>Developing needs guidance. Capable understands spacing and timing. Exceptional anticipates plays and organizes teammates.</p></details><br>
+ <button class="primary wide">${p?'Save changes':page===0?'Add to game':'Save player'}</button></form>`)
+ $('#playername').focus()
+ $('form').onsubmit=e=>{
+   e.preventDefault()
+   const name=$('#playername').value.trim(),role=$('#role').value
+   if(!name||db.players.some(q=>q!==p&&q.name.toLowerCase()===name.toLowerCase()))return alert('Enter a unique player name. Try adding a last initial.')
+   const attrs={name,role,speed:+$('#speed').value,iq:$('#iq').value,seed:rated?p.seed:+$('#level').value}
+   if(p) Object.assign(p,attrs)
+   else{
+     const id=Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+     db.players.push({id,...attrs,archived:false})
+     if(page===0)db.attending.push(id)
+     archived=false
+   }
+   commit()
+ }
+}
+function profile(p){
+ const s=model.stats[p.id]
+ show(esc(p.name),`<p>${p.role} handler · Speed ${p.speed}/5<br>${p.iq} game IQ · Initial ability ${p.seed}/5<br>${record(p.id)}</p><div class="metric">${s.rating.toFixed(2)}</div><p>Overall ability · uncertainty (1 SD) ${s.sd.toFixed(2)}</p><h3>Rating by update</h3>${chart(s.history)}<br>`+
+ row(button('edit:'+p.id,'Edit player'),button('adjust:'+p.id,'Adjust rating'))+button('archive:'+p.id,p.archived?'Restore player':'Archive player','wide link danger'))
+}
+function adjust(p){
+ const current=model.stats[p.id].rating
+ show('Adjust rating',`<form><p>${esc(p.name)} · Currently ${current.toFixed(2)}</p><label>New estimate<input required type="number" step=".01" min="-5" max="10" inputmode="decimal" id="rating" value="${current.toFixed(2)}"></label><p>This adds a correction to the rating history. Uncertainty stays the same.</p><button class="primary wide">Save adjustment</button></form>`)
+ $('form').onsubmit=e=>{
+   e.preventDefault()
+   const delta=+$('#rating').value-current
+   if(Math.abs(delta)<.005)return modal.close()
+   db.events.push({type:'adjust',date:Date.now(),id:p.id,delta})
+   commit()
+ }
+}
+function score(index){
+ const existing=db.events[index]
+ const {a,b}=existing||db.teams
+ const field=(t,id)=>`<label>${t}<input type="number" inputmode="numeric" min="0" max="99" required id="${id}"></label>`
+ show('Final score',`<form><div class="grid">${field('Light','light')+field('Dark','dark')}</div><p>Light · ${names(a)}</p><p>Dark · ${names(b)}</p><button class="primary wide">${existing?"Save corrected score":"Save game & update ratings"}</button></form>`)
+ if(existing){$('#light').value=existing.l;$('#dark').value=existing.d}
+ $('form').onsubmit=e=>{
+   e.preventDefault()
+   const l=+$('#light').value,d=+$('#dark').value
+   if(l===d)return alert('Enter a winning score.')
+   if(existing){Object.assign(existing,{l,d});commit();return}
+   db.events.push({type:'game',a,b,l,d,date:Date.now()})
+   db.teams=null;db.attending=[];page=2
+   if(commit())window.scrollTo(0,0)
+ }
+}
+function settings(){
+ show('Settings',`<h3>Shared team</h3><p>Both admins can edit this roster. Restore replaces shared data for both admins. Backups include private ratings.</p>
+ ${button('export','Download JSON backup','wide primary')}
+ <label>Restore from JSON<input type="file" id="file" accept=".json,application/json"></label>
+ <details><summary>How balance works</summary><p>Team average ratings predict point margin. Lineups also balance handler counts, average speed, fast players (4–5) and game IQ tiers. The generator tries to split elite handlers and favors a primary or elite handler and an exceptional organizer on each side when available. Only overall ability changes with results. Odd rosters assume equal numbers playing.</p><p>Scores move ratings gradually based on prediction error and uncertainty. Frequent teammates can move together, including when one sits out. Estimates can exceed the initial scale.</p></details>`)
+ $('#file').onchange=async e=>{
+   const file=e.target.files[0]
+   if(!file)return
+   try{
+     const data=readDatabase(await file.text())
+     const state=estimate(data)
+     if(confirm(`Replace shared data for BOTH admins with ${data.players.length} players and ${state.results.length} games?`)){
+       db=data;page=0;archived=false
+       commit(true)
+     }
+   }catch{alert('Invalid backup. Choose an Ultimate Balance JSON export.')}
+ }
+}
+async function share(){
+ const {a,b}=db.teams
+ const list=t=>t.map(id=>player(id).name).join('\n')
+ const text='Light\n'+list(a)+'\n\nDark\n'+list(b)
+ try{
+   if(navigator.share)return await navigator.share({text})
+   await navigator.clipboard.writeText(text);toast('Teams copied')
+ }catch(e){
+   if(e.name!=='AbortError')show('Copy teams','<pre style="white-space:pre-wrap">'+esc(text)+'</pre>')
+ }
+}
+main.oninput=e=>{
+ if(e.target.type==='search')document.querySelectorAll('[data-id]').forEach(el=>el.hidden=!player(el.dataset.id).name.toLowerCase().includes(e.target.value.trim().toLowerCase()))
+}
+main.onchange=e=>{
+ if(e.target.type!=='checkbox')return
+ const {checked,value}=e.target,q=$('input[type=search]').value
+ db.attending=checked?[...db.attending,value]:db.attending.filter(id=>id!==value)
+ commit()
+ const input=$('input[type=search]')
+ input.value=q;input.dispatchEvent(new Event('input',{bubbles:true}))
+}
+document.addEventListener('click',e=>{
+ const action=e.target.closest('[data-action]')?.dataset.action
+ if(!action)return
+ const [op,id]=action.split(':'),p=player(id)
+ switch(op){
+ case 'nav':page=+id;chosen='';archived=false;render();window.scrollTo(0,0);break
+ case 'close':modal.close();break
+ case 'settings':settings();break
+ case 'add':edit();break
+ case 'edit':edit(p);break
+ case 'profile':profile(p);break
+ case 'adjust':adjust(p);break
+ case 'archiveView':archived=!archived;render();break
+ case 'archive':
+   if(!p.archived&&db.attending.includes(id)){
+     if(db.teams&&!confirm('Archiving this player will clear the current lineup. Continue?'))return
+     db.teams=null;db.attending=db.attending.filter(x=>x!==id)
+   }
+   p.archived=!p.archived;commit();break
+ case 'all':db.attending=db.attending.length===active().length?[]:active().map(p=>p.id);commit();break
+ case 'generate':
+   db.teams=generate(db.attending.map(player),model.predict,db.teams);commit();window.scrollTo(0,0);break
+ case 'back':db.teams=null;commit();break
+ case 'swap':{
+   const {a,b}=db.teams
+   if(!chosen||a.includes(chosen)===a.includes(id)){chosen=chosen===id?'':id;render();break}
+   const i=a.indexOf(a.includes(id)?id:chosen),j=b.indexOf(b.includes(id)?id:chosen)
+   ;[a[i],b[j]]=[b[j],a[i]]
+   commit();break
+ }
+ case 'share':share();break
+ case 'correct':score(+id);break
+ case 'score':score();break
+ case 'undo':
+   if(confirm('Remove this entry and recalculate all subsequent ratings?')){
+     db.events.splice(+id,1);commit()
+   }break
+ case 'export':{
+   const a=document.createElement('a')
+   a.href=URL.createObjectURL(new Blob([saved],{type:'application/json'}))
+   a.download='ultimate-balance-'+new Date().toISOString().slice(0,10)+'.json'
+   a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);break
+ }
+ }
+})
+
+const saveShared=startShared("https://wfktboqwpbxzrbarfimc.supabase.co","sb_publishable_KLUdykJdrZ_rhNtiteoE1g_1S-cK8gX")
+</script></html>
