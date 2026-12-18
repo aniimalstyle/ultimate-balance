@@ -73,6 +73,15 @@ form .grid label{min-width:0;margin:6px 0}
 form .grid select{padding:11px 5px;font-size:16px}
 form details{margin-top:12px}
 form details h3{margin-top:12px}
+.checkin{display:flex;align-items:center;background:white}
+.checkin+.checkin{border-top:1px solid var(--line)}
+.checkin:has(:checked){background:#f0fae9}
+.checkin .pick{min-width:0;flex:1}
+.effect,.afflicted{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:#765237;background:transparent;border:0;padding:6px;margin-right:7px}
+.effect.active,.afflicted{background:#ffdfb2;color:#903600;border-radius:10px}
+.team button{flex-wrap:wrap;gap:4px}
+#penalty{padding:0;accent-color:var(--green)}
+.bar{background:white;border-radius:16px;padding:6px}.bar strong{font-size:14px;padding-left:6px}
 
 #connection{padding:6px 16px;max-width:790px;margin:auto;font-size:14px}#logout{min-height:36px}</style>
 <header><div><svg viewBox="0 0 44 32" width="39" fill="none" stroke="#d9fa74" stroke-width="3" transform="rotate(-18)"><ellipse cx="23" cy="13" rx="18" ry="7"/><path d="M5 13v5a18 7 0 0 0 36 0v-5M15 13q6-4 16-1"/></svg>Ultimate Balance<button id="settings" aria-label="Settings and backups" data-action="settings"></button></div></header>
@@ -82,10 +91,13 @@ function estimate(db){
  const people=db.players, ids=people.map(p=>p.id), n=ids.length
  const mu=people.map(p=>p.seed), P=mu.map((_,i)=>mu.map((_,j)=>i===j?.64:0))
  const history=mu.map(x=>[x]), results=[]
- function predict(a,b){
-   return 6*(average(a)-average(b))
+ function factor(id,game){return 1-(game.debuffs?.[id]||0)/100}
+ function effective(x,id,game){return x-Math.max(0,x-1)*(1-factor(id,game))}
+ function scale(team,other,game){return 6/(game.allPlay?Math.max(team.length,other.length):team.length)}
+ function predict(a,b,game={}){
+   const total=t=>t.reduce((s,id)=>s+effective(mu[ids.indexOf(id)],id,game),0)
+   return scale(a,b,game)*total(a)-scale(b,a,game)*total(b)
  }
- function average(team){return team.reduce((s,id)=>s+mu[ids.indexOf(id)],0)/team.length}
  for(const e of db.events){
    if(e.type==='adjust'){
      const i=ids.indexOf(e.id)
@@ -93,9 +105,9 @@ function estimate(db){
      history[i].push(mu[i])
      continue
    }
-   const {a,b,l,d}=e, expected=predict(a,b)
+   const {a,b,l,d}=e, expected=predict(a,b,e)
    results.push({...e,expected})
-   const h=ids.map(id=>a.includes(id)?6/a.length:b.includes(id)?-6/b.length:0)
+   const h=ids.map((id,i)=>(mu[i]>1?factor(id,e):1)*(a.includes(id)?scale(a,b,e):b.includes(id)?-scale(b,a,e):0))
    h.forEach((x,i)=>{if(x) P[i][i]+=.0025})
    const dot=row=>row.reduce((s,v,i)=>s+v*h[i],0)
    const ph=P.map(dot), variance=16+dot(ph)
@@ -106,7 +118,7 @@ function estimate(db){
      if(Math.abs(ph[i])>1e-10)history[i].push(mu[i])
    }
  }
- return {predict,results,stats:Object.fromEntries(ids.map((id,i)=>[id,{rating:mu[i],sd:Math.sqrt(P[i][i]),history:history[i]}]))}
+ return {speed:(p,game)=>effective(p.speed,p.id,game),predict,results,stats:Object.fromEntries(ids.map((id,i)=>[id,{rating:mu[i],sd:Math.sqrt(P[i][i]),history:history[i]}]))}
 }
 function generate(players,predict,previous){
  const ids=players.map(p=>p.id), count=Math.floor(ids.length/2)
@@ -396,10 +408,12 @@ function valid(o){
  const ids=o.players.map(p=>p.id)
  const unique=a=>Array.isArray(a)&&new Set(a).size===a.length&&a.every(id=>ids.includes(id))
  const teams=t=>t.a.length+t.b.length>=4&&Math.abs(t.a.length-t.b.length)<=1&&t.a.length&&t.b.length&&unique([...t.a,...t.b])&&Array.isArray(t.a)&&Array.isArray(t.b)
+ const options=(g,ids)=>(g.allPlay===undefined||typeof g.allPlay==='boolean')&&
+   (g.debuffs===undefined||g.debuffs!==null&&typeof g.debuffs==='object'&&!Array.isArray(g.debuffs)&&Object.entries(g.debuffs).every(([id,v])=>ids.includes(id)&&Number.isInteger(v)&&v>0&&v<=100))
  const score=x=>Number.isInteger(x)&&x>=0&&x<=99
- return o.version===1&&unique(ids)&&o.players.every(p=>typeof p.id==='string'&&p.id!=='constructor'&&/^[a-z0-9-]+$/i.test(p.id)&&typeof p.name==='string'&&p.name.trim()&&roles.includes(p.role)&&abilities.includes(p.seed)&&speeds.includes(p.speed)&&intelligence.includes(p.iq)&&typeof p.archived==='boolean')&&unique(o.attending)&&o.attending.every(id=>!o.players.find(p=>p.id===id).archived)&&
+ return options(o,o.attending)&&o.version===1&&unique(ids)&&o.players.every(p=>typeof p.id==='string'&&p.id!=='constructor'&&/^[a-z0-9-]+$/i.test(p.id)&&typeof p.name==='string'&&p.name.trim()&&roles.includes(p.role)&&abilities.includes(p.seed)&&speeds.includes(p.speed)&&intelligence.includes(p.iq)&&typeof p.archived==='boolean')&&unique(o.attending)&&o.attending.every(id=>!o.players.find(p=>p.id===id).archived)&&
  (o.teams===null||teams(o.teams)&&o.teams.a.length+o.teams.b.length===o.attending.length&&[...o.teams.a,...o.teams.b].every(id=>o.attending.includes(id)))&&
- Array.isArray(o.events)&&o.events.every(e=>Number.isFinite(new Date(e.date).getTime())&&(e.type==='adjust'?ids.includes(e.id)&&Number.isFinite(e.delta)&&Math.abs(e.delta)<=20:e.type==='game'&&teams(e)&&score(e.l)&&score(e.d)&&e.l!==e.d))
+ Array.isArray(o.events)&&o.events.every(e=>Number.isFinite(new Date(e.date).getTime())&&(e.type==='adjust'?ids.includes(e.id)&&Number.isFinite(e.delta)&&Math.abs(e.delta)<=20:e.type==='game'&&teams(e)&&options(e,[...e.a,...e.b])&&score(e.l)&&score(e.d)&&e.l!==e.d))
 }
 let saved
 function commit(){
@@ -422,6 +436,29 @@ const badge=p=>`<span class="badge">${esc(p.name.split(/\s+/).slice(0,2).map(w=>
 const identity=p=>badge(p)+`<span class="name">${esc(p.name)}<small>${p.role} handler${page===1?`<br>Speed ${p.speed} · ${p.iq} IQ`:''}</small></span>`
 const search='<input type="search" placeholder="Search players" aria-label="Search players">'
 const add=()=>button('add','＋ Add player','link')
+const ailment='<svg aria-hidden="true" width="19" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M2 2h3v2h3v2h4V4h3V2h3v5h-3v2h-3v2H8V9H5V7H2zm0 8h3v2h3v2h4v-2h3v-2h3v5h-3v2h-3v2H8v-2H5v-2H2z"/></svg>'
+const statusMark=v=>ailment+(v?v+'%':'Debuff')
+const format=()=>db.attending.length%2&&db.allPlay?'Everyone plays · No subs':'One extra substitute'
+function attendance(p){
+ const on=db.attending.includes(p.id),v=db.debuffs?.[p.id]
+ return `<div class="checkin" data-id="${p.id}"><label class="pick">${identity(p)}<input type="checkbox" value="${p.id}" ${on?'checked':''}></label>${on?button('debuff:'+p.id,statusMark(v),'effect'+(v?' active':''),`aria-label="Debuff for ${esc(p.name)} ${v||0}%"`):''}</div>`
+}
+function editDebuff(p){
+ const v=db.debuffs?.[p.id]||0
+ show('Debuff · '+esc(p.name),`<form><p>Reduces ability and speed above 1 for this game. Handler role and Game IQ stay the same.</p>
+ <label>Debuff · <output id="amount">${v}%</output><input type="range" id="penalty" min="0" max="100" value="${v}"></label>
+ <div class="row">${[0,10,25,50].map(x=>button('preset:'+x,x+'%','wide','type="button"')).join('')}</div>
+ <p>0% restores full strength.</p><button class="primary wide">Apply debuff</button></form>`)
+ $('#penalty').oninput=()=>$('#amount').textContent=$('#penalty').value+'%'
+ $('form').onsubmit=e=>{
+   e.preventDefault()
+   const value=+$('#penalty').value
+   db.debuffs??={}
+   if(value)db.debuffs[p.id]=value
+   else delete db.debuffs[p.id]
+   commit()
+ }
+}
 function day(){
  if(db.teams)return lineup()
  const n=db.attending.length,ps=sorted(active())
@@ -435,20 +472,21 @@ function day(){
  row(heading('Attendance'),add())+
  (!ps.length?card(`<div class="badge">${icon(1)}</div><h2>Who’s playing?</h2><p>Add your first player to start building teams. Your roster stays on this device.</p>${button('add','＋ Add first player','primary')}`,'empty'):
  row(search,button('all',n===ps.length?'Clear':'Select all','link','style="flex:none"'))+
- card(ps.map(p=>`<label class="pick" data-id="${p.id}">${identity(p)}<input type="checkbox" value="${p.id}" ${db.attending.includes(p.id)?'checked':''}></label>`).join(''),'list')+
- (n%2?'<p>One extra substitute. Keep equal numbers on the field.</p>':'')+
- button('generate',n<4?'Select at least 4 players':'Generate teams · '+Math.floor(n/2)+' + '+Math.ceil(n/2),'primary bar',n<4?'disabled':'')) 
+ card(ps.map(attendance).join(''),'list')+
+ '<div class="bar">'+
+ (n>=5&&n%2?row(`<strong>${format()}</strong>`,button('format',db.allPlay?'Use a sub':'Everyone plays','link')):'')+
+ button('generate',n<4?'Select at least 4 players':'Generate teams · '+Math.floor(n/2)+' + '+Math.ceil(n/2),'primary wide',n<4?'disabled':'')+'</div>') 
 }
 function lineup(){
- const {a,b}=db.teams,m=model.predict(a,b)
+ const {a,b}=db.teams,m=model.predict(a,b,db)
  function team(t,title){
-   const ps=t.map(player)
+   const ps=t.map(player).map(p=>({...p,speed:model.speed(p,db)}))
    const pace=mean(ps.map(p=>p.speed)).toFixed(1)
    const count=r=>t.filter(id=>player(id).role===r).length
-   return `<div class="team ${title==='Dark'?'dark':''}"><h3>${title} · ${t.length}</h3><small>${count('Elite')} elite<br>${count('Primary')} primary<br>${count('Capable')} capable<br>Avg speed ${pace}<br>${ps.filter(p=>p.speed>=4).length} fast (4–5)<br>${ps.filter(p=>p.iq==='Exceptional').length} exceptional IQ<br>${ps.filter(p=>p.iq==='Developing').length} developing IQ</small><br>${t.map(id=>button('swap:'+id,name(id),id===chosen?'chosen':'')).join('')}</div>`
+   return `<div class="team ${title==='Dark'?'dark':''}"><h3>${title} · ${t.length}</h3><small>${count('Elite')} elite<br>${count('Primary')} primary<br>${count('Capable')} capable<br>Avg speed ${pace}<br>${ps.filter(p=>p.speed>=4).length} fast (4–5)<br>${ps.filter(p=>p.iq==='Exceptional').length} exceptional IQ<br>${ps.filter(p=>p.iq==='Developing').length} developing IQ</small><br>${t.map(id=>button('swap:'+id,name(id)+(db.debuffs?.[id]?`<span class="afflicted">${statusMark(db.debuffs[id])}</span>`:''),id===chosen?'chosen':'')).join('')}</div>`
  }
  return row('<h1>Teams</h1>',button('back','Edit attendance','link'))+
- card(`<span class="eyebrow">Predicted margin</span><div class="metric">${Math.abs(m)<.05?'Even':(m>0?'Light':'Dark')+' +'+Math.abs(m).toFixed(1)}</div><small>Skill estimate only · ${a.length===b.length?'Equal rosters':'One extra substitute'}</small>`)+
+ card(`<span class="eyebrow">Predicted margin</span><div class="metric">${Math.abs(m)<.05?'Even':(m>0?'Light':'Dark')+' +'+Math.abs(m).toFixed(1)}</div><small>${a.length===b.length?'Equal rosters':format()}</small>`)+
  `<p>${chosen?'Tap a player on the other team to swap.':'Tap one player on each team to swap.'}</p><div class="grid">${team(a,'Light')+team(b,'Dark')}</div><br>`+
  row(button('generate','New lineup','wide'),button('share','Share teams','wide'))+'<br>'+button('score','Record score','primary wide')
 }
@@ -462,7 +500,7 @@ function historyPage(){
  return '<h1>History</h1>'+(!db.events.length?card('Recorded games and adjustments will appear here.'):'')+db.events.map((e,i)=>card(
  row(`<small>${date(e)}</small>`,button('undo:'+i,'Undo','link danger'))+
  (e.type==='adjust'?`<strong>${name(e.id)}</strong> · Rating ${e.delta>0?'+':''}${e.delta.toFixed(2)}`:
- `<h2>Light ${e.l} – ${e.d} Dark</h2><p><b>Light</b> · ${names(e.a)}</p><p><b>Dark</b> · ${names(e.b)}</p>`))).reverse().join('')
+ `<h2>Light ${e.l} – ${e.d} Dark</h2>${e.allPlay?'<small>Everyone plays · No subs</small>':''}${Object.entries(e.debuffs||{}).map(([id,v])=>`<small> · ${name(id)} debuff ${v}%</small>`).join('')}<p><b>Light</b> · ${names(e.a)}</p><p><b>Dark</b> · ${names(e.b)}</p>`))).reverse().join('')
 }
 function chart(values){
  if(values.length<2)return '<small>Two observations needed for a trend.</small>'
@@ -547,8 +585,8 @@ function score(index){
    const l=+$('#light').value,d=+$('#dark').value
    if(l===d)return alert('Enter a winning score.')
    if(existing){Object.assign(existing,{l,d});commit();return}
-   db.events.push({type:'game',a,b,l,d,date:Date.now()})
-   db.teams=null;db.attending=[];page=2
+   db.events.push({type:'game',a,b,l,d,debuffs:db.debuffs,allPlay:!!db.allPlay&&a.length!==b.length,date:Date.now()})
+   delete db.debuffs;delete db.allPlay;db.teams=null;db.attending=[];page=2
    if(commit())window.scrollTo(0,0)
  }
 }
@@ -558,7 +596,7 @@ function settings(){
  ${archivedPlayers.length?button('archiveList','Archived players · '+archivedPlayers.length,'wide'):''}
  ${button('export','Download JSON backup','wide primary')}
  <label>Restore from JSON<input type="file" id="file" accept=".json,application/json"></label>
- <details><summary>How balance works</summary><p>Team average ratings predict point margin. Lineups also balance handler counts, average speed, fast players (4–5) and game IQ tiers. The generator tries to split elite handlers and favors a primary or elite handler and an exceptional organizer on each side when available. Only overall ability changes with results. Odd rosters assume equal numbers playing.</p><p>Scores move ratings gradually based on prediction error and uncertainty. Frequent teammates can move together, including when one sits out. Estimates can exceed the initial scale.</p></details>`)
+ <details><summary>How balance works</summary><p>Team average ratings predict point margin. Lineups also balance handler counts, average speed, fast players (4–5) and game IQ tiers. The generator tries to split elite handlers and favors a primary or elite handler and an exceptional organizer on each side when available. Only overall ability changes with results. Everyone plays compares total adjusted ratings on uneven teams. With a substitute, team averages apply. Debuffs clear after saving a game.</p><p>Scores move ratings gradually based on prediction error and uncertainty. Frequent teammates can move together, including when one sits out. Estimates can exceed the initial scale.</p></details>`)
  $('#file').onchange=async e=>{
    const file=e.target.files[0]
    if(!file)return
@@ -589,6 +627,7 @@ main.oninput=e=>{
 main.onchange=e=>{
  if(e.target.type!=='checkbox')return
  const {checked,value}=e.target,q=$('input[type=search]').value
+ if(!checked&&db.debuffs)delete db.debuffs[value]
  db.attending=checked?[...db.attending,value]:db.attending.filter(id=>id!==value)
  commit()
  const input=$('input[type=search]')
@@ -623,12 +662,17 @@ document.addEventListener('click',e=>{
  case 'archive':
    if(!p.archived&&db.attending.includes(id)){
      if(db.teams&&!confirm('Archiving this player will clear the current lineup. Continue?'))return
+     if(db.debuffs)delete db.debuffs[id]
      db.teams=null;db.attending=db.attending.filter(x=>x!==id)
    }
    p.archived=!p.archived;commit();break
- case 'all':db.attending=db.attending.length===active().length?[]:active().map(p=>p.id);commit();break
+ case 'format':db.allPlay=!db.allPlay;commit();break
+ case 'debuff':editDebuff(p);break
+ case 'preset':$('#penalty').value=id;$('#penalty').oninput();break
+ case 'all':if(db.attending.length===active().length){delete db.debuffs;delete db.allPlay}
+   db.attending=db.attending.length===active().length?[]:active().map(p=>p.id);commit();break
  case 'generate':
-   db.teams=generate(db.attending.map(player),model.predict,db.teams);commit();window.scrollTo(0,0);break
+   db.teams=generate(db.attending.map(player).map(p=>({...p,speed:model.speed(p,db)})),(a,b)=>model.predict(a,b,db),db.teams);commit();window.scrollTo(0,0);break
  case 'back':db.teams=null;commit();break
  case 'swap':{
    const {a,b}=db.teams
