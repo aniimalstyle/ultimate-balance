@@ -77,8 +77,8 @@ form details h3{margin-top:12px}
 .checkin+.checkin{border-top:1px solid var(--line)}
 .checkin:has(:checked){background:#f0fae9}
 .checkin .pick{min-width:0;flex:1}
-.effect,.afflicted{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:#765237;background:transparent;border:0;padding:6px;margin-right:7px}
-.effect.active,.afflicted{background:#ffdfb2;color:#903600;border-radius:10px}
+.afflicted{display:inline-flex;align-items:center;gap:3px;font-size:12px;font-weight:700;color:#765237;background:transparent;border:0;padding:6px;margin-right:7px}
+.afflicted{background:#ffdfb2;color:#903600;border-radius:10px}
 .team button{flex-wrap:wrap;gap:4px}
 #penalty{padding:0;accent-color:var(--green)}
 .bar{background:white;border-radius:16px;padding:6px}.bar strong{font-size:14px;padding-left:6px}
@@ -411,7 +411,7 @@ function valid(o){
  const options=(g,ids)=>(g.allPlay===undefined||typeof g.allPlay==='boolean')&&
    (g.debuffs===undefined||g.debuffs!==null&&typeof g.debuffs==='object'&&!Array.isArray(g.debuffs)&&Object.entries(g.debuffs).every(([id,v])=>ids.includes(id)&&Number.isInteger(v)&&v>0&&v<=100))
  const score=x=>Number.isInteger(x)&&x>=0&&x<=99
- return options(o,o.attending)&&o.version===1&&unique(ids)&&o.players.every(p=>typeof p.id==='string'&&p.id!=='constructor'&&/^[a-z0-9-]+$/i.test(p.id)&&typeof p.name==='string'&&p.name.trim()&&roles.includes(p.role)&&abilities.includes(p.seed)&&speeds.includes(p.speed)&&intelligence.includes(p.iq)&&typeof p.archived==='boolean')&&unique(o.attending)&&o.attending.every(id=>!o.players.find(p=>p.id===id).archived)&&
+ return options(o,ids)&&o.version===1&&unique(ids)&&o.players.every(p=>typeof p.id==='string'&&p.id!=='constructor'&&/^[a-z0-9-]+$/i.test(p.id)&&typeof p.name==='string'&&p.name.trim()&&roles.includes(p.role)&&abilities.includes(p.seed)&&speeds.includes(p.speed)&&intelligence.includes(p.iq)&&typeof p.archived==='boolean')&&unique(o.attending)&&o.attending.every(id=>!o.players.find(p=>p.id===id).archived)&&
  (o.teams===null||teams(o.teams)&&o.teams.a.length+o.teams.b.length===o.attending.length&&[...o.teams.a,...o.teams.b].every(id=>o.attending.includes(id)))&&
  Array.isArray(o.events)&&o.events.every(e=>Number.isFinite(new Date(e.date).getTime())&&(e.type==='adjust'?ids.includes(e.id)&&Number.isFinite(e.delta)&&Math.abs(e.delta)<=20:e.type==='game'&&teams(e)&&options(e,[...e.a,...e.b])&&score(e.l)&&score(e.d)&&e.l!==e.d))
 }
@@ -437,11 +437,11 @@ const identity=p=>badge(p)+`<span class="name">${esc(p.name)}<small>${p.role} ha
 const search='<input type="search" placeholder="Search players" aria-label="Search players">'
 const add=()=>button('add','＋ Add player','link')
 const ailment='<svg aria-hidden="true" width="19" height="20" viewBox="0 0 20 20" fill="currentColor"><path d="M2 2h3v2h3v2h4V4h3V2h3v5h-3v2h-3v2H8V9H5V7H2zm0 8h3v2h3v2h4v-2h3v-2h3v5h-3v2h-3v2H8v-2H5v-2H2z"/></svg>'
-const statusMark=v=>ailment+(v?v+'%':'Debuff')
+const statusMark=v=>v?`<span class="afflicted" aria-label="Debuff ${v}%">${ailment}${v}%</span>`:'' 
 const format=()=>db.attending.length%2&&db.allPlay?'Everyone plays · No subs':'One extra substitute'
 function attendance(p){
  const on=db.attending.includes(p.id),v=db.debuffs?.[p.id]
- return `<div class="checkin" data-id="${p.id}"><label class="pick">${identity(p)}<input type="checkbox" value="${p.id}" ${on?'checked':''}></label>${on?button('debuff:'+p.id,statusMark(v),'effect'+(v?' active':''),`aria-label="Debuff for ${esc(p.name)} ${v||0}%"`):''}</div>`
+ return `<div class="checkin" data-id="${p.id}"><label class="pick">${identity(p)}<input type="checkbox" value="${p.id}" ${on?'checked':''}></label>${statusMark(v)}</div>`
 }
 function editDebuff(p){
  const v=db.debuffs?.[p.id]||0
@@ -483,7 +483,7 @@ function lineup(){
    const ps=t.map(player).map(p=>({...p,speed:model.speed(p,db)}))
    const pace=mean(ps.map(p=>p.speed)).toFixed(1)
    const count=r=>t.filter(id=>player(id).role===r).length
-   return `<div class="team ${title==='Dark'?'dark':''}"><h3>${title} · ${t.length}</h3><small>${count('Elite')} elite<br>${count('Primary')} primary<br>${count('Capable')} capable<br>Avg speed ${pace}<br>${ps.filter(p=>p.speed>=4).length} fast (4–5)<br>${ps.filter(p=>p.iq==='Exceptional').length} exceptional IQ<br>${ps.filter(p=>p.iq==='Developing').length} developing IQ</small><br>${t.map(id=>button('swap:'+id,name(id)+(db.debuffs?.[id]?`<span class="afflicted">${statusMark(db.debuffs[id])}</span>`:''),id===chosen?'chosen':'')).join('')}</div>`
+   return `<div class="team ${title==='Dark'?'dark':''}"><h3>${title} · ${t.length}</h3><small>${count('Elite')} elite<br>${count('Primary')} primary<br>${count('Capable')} capable<br>Avg speed ${pace}<br>${ps.filter(p=>p.speed>=4).length} fast (4–5)<br>${ps.filter(p=>p.iq==='Exceptional').length} exceptional IQ<br>${ps.filter(p=>p.iq==='Developing').length} developing IQ</small><br>${t.map(id=>button('swap:'+id,name(id)+statusMark(db.debuffs?.[id]),id===chosen?'chosen':'')).join('')}</div>`
  }
  return row('<h1>Teams</h1>',button('back','Edit attendance','link'))+
  card(`<span class="eyebrow">Predicted margin</span><div class="metric">${Math.abs(m)<.05?'Even':(m>0?'Light':'Dark')+' +'+Math.abs(m).toFixed(1)}</div><small>${a.length===b.length?'Equal rosters':format()}</small>`)+
@@ -493,7 +493,7 @@ function lineup(){
 function roster(){
  const ps=sorted(db.players.filter(p=>p.archived===archived))
  return row('<h1>Players</h1>',add())+row(search,button('archiveView',archived?'Show active':'Archived','link','style="flex:none"'))+
- card(ps.length?ps.map(p=>button('profile:'+p.id,identity(p)+`<b>${model.stats[p.id].rating.toFixed(2)} ›</b>`,'person',`data-id="${p.id}"`)).join(''):archived?'No archived players.':'Add a player to begin.',ps.length?'list':'')
+ card(ps.length?ps.map(p=>button('profile:'+p.id,identity(p)+statusMark(db.debuffs?.[p.id])+`<b>${model.stats[p.id].rating.toFixed(2)} ›</b>`,'person',`data-id="${p.id}"`)).join(''):archived?'No archived players.':'Add a player to begin.',ps.length?'list':'')
 }
 const date=e=>new Date(e.date).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})
 function historyPage(){
@@ -561,6 +561,7 @@ function edit(p){
 function profile(p){
  const s=model.stats[p.id]
  show(esc(p.name),`<p>${p.role} handler · Speed ${p.speed}/5<br>${p.iq} game IQ · Initial ability ${p.seed}/5<br>${record(p.id)}</p><div class="metric">${s.rating.toFixed(2)}</div><p>Overall ability · uncertainty (1 SD) ${s.sd.toFixed(2)}</p><h3>Rating by update</h3>${chart(s.history)}<br>`+
+ (p.archived?'':button('debuff:'+p.id,db.debuffs?.[p.id]?'Edit debuff · '+db.debuffs[p.id]+'%':'Apply debuff','wide')+'<br>')+
  row(button('edit:'+p.id,'Edit player'),button('adjust:'+p.id,'Adjust rating'))+button('archive:'+p.id,p.archived?'Restore player':'Archive player','wide link danger'))
 }
 function adjust(p){
@@ -585,7 +586,7 @@ function score(index){
    const l=+$('#light').value,d=+$('#dark').value
    if(l===d)return alert('Enter a winning score.')
    if(existing){Object.assign(existing,{l,d});commit();return}
-   db.events.push({type:'game',a,b,l,d,debuffs:db.debuffs,allPlay:!!db.allPlay&&a.length!==b.length,date:Date.now()})
+   db.events.push({type:'game',a,b,l,d,debuffs:Object.fromEntries(Object.entries(db.debuffs||{}).filter(([id])=>db.attending.includes(id))),allPlay:!!db.allPlay&&a.length!==b.length,date:Date.now()})
    delete db.debuffs;delete db.allPlay;db.teams=null;db.attending=[];page=2
    if(commit())window.scrollTo(0,0)
  }
@@ -627,7 +628,6 @@ main.oninput=e=>{
 main.onchange=e=>{
  if(e.target.type!=='checkbox')return
  const {checked,value}=e.target,q=$('input[type=search]').value
- if(!checked&&db.debuffs)delete db.debuffs[value]
  db.attending=checked?[...db.attending,value]:db.attending.filter(id=>id!==value)
  commit()
  const input=$('input[type=search]')
@@ -662,9 +662,9 @@ document.addEventListener('click',e=>{
  case 'archive':
    if(!p.archived&&db.attending.includes(id)){
      if(db.teams&&!confirm('Archiving this player will clear the current lineup. Continue?'))return
-     if(db.debuffs)delete db.debuffs[id]
      db.teams=null;db.attending=db.attending.filter(x=>x!==id)
    }
+   if(db.debuffs)delete db.debuffs[id]
    p.archived=!p.archived;commit();break
  case 'format':db.allPlay=!db.allPlay;commit();break
  case 'debuff':editDebuff(p);break
